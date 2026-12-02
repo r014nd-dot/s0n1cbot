@@ -1,1 +1,17 @@
-
+{
+  "repo_notes": [
+    {
+      "content": "The testing/ directory contains important test utilities and patterns that developers need to understand. The scripts/ directory has deployment and maintenance scripts that are crucial for operations."
+    }
+  ],
+  "pages": [
+    {
+      "title": "Testing Utilities and Patterns",
+      "purpose": "Document the test utilities and patterns in the testing/ directory"
+    },
+    {
+      "title": "Operational Scripts",
+      "purpose": "Document the deployment and maintenance scripts in the scripts/ directory"
+    }
+  ]
+}
