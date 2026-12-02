@@ -114,6 +114,10 @@ pausedDownloadWarning: "⚠️ This download is paused, likely due to a lack of 
 processing: ↻ Processing
 selectDownload: "Please select a download to view its progress"
 signupMessage: Click the button below to create a new SonicBit account.
+sonicbitBlocked: |
+  ⛔ <b>SonicBit refused the login from this bot.</b>
+
+  This is not a problem with your email or password: SonicBit currently blocks unofficial apps that sign in with your website email and password. See https://www.sonicbit.net/help/kb/automate-your-seedbox
 somethingWrong: ⚠️ An unexpected error occurred. Please try again.
 tokenExpired: 😬 SonicBit rejected the saved login for this account. Please log in again.
 welcomeMessage: |

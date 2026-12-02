@@ -20,6 +20,11 @@ from app.database.repository import AccountRepository
 T = TypeVar("T")
 
 
+def is_app_blocked(exc: Exception) -> bool:
+    """SonicBit refuses logins from unofficial clients with "This app isn't supported" (HTTP 403)."""
+    return "app isn't supported" in str(exc).lower()
+
+
 class AccountTokenHandler(TokenHandler):
     """Holds an account's token in memory so a refreshed token can be saved to the database afterwards."""
 
