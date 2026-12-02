@@ -6,6 +6,7 @@ from telethon import events
 from app.bot.client import bot
 from app.bot.decorators import setup_handler
 from app.bot.utils.conversation import ask
+from app.bot.views import ViewResponse
 from app.bot.views.login_view import (
     render_enter_email,
     render_enter_password_for,
@@ -16,7 +17,7 @@ from app.bot.views.login_view import (
 from app.database import get_session
 from app.database.models import Setting
 from app.database.repository import AccountRepository, SettingRepository
-from app.services.sonicbit import AsyncSonicBit
+from app.services.sonicbit import AsyncSonicBit, is_app_blocked
 from app.utils.language import Translator
 
 
@@ -65,8 +66,11 @@ async def login_email_callback(event: events.CallbackQuery.Event, user_settings:
 
     except TimeoutError:
         await event.respond(translator.get("conversationTimeout"))
-    except AuthError:
-        view = render_incorrect_password(translator, has_accounts=has_accounts)
+    except AuthError as err:
+        if is_app_blocked(err):
+            view = ViewResponse(message=translator.get("sonicbitBlocked"))
+        else:
+            view = render_incorrect_password(translator, has_accounts=has_accounts)
         if status_message:
             await status_message.edit(view.message, buttons=view.buttons)
         else:

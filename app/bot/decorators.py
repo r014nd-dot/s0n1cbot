@@ -16,7 +16,7 @@ from app.database import get_session
 from app.database.models import Setting
 from app.database.repository import AccountRepository, ChatRepository, SettingRepository
 from app.exceptions import NoAccountError
-from app.services.sonicbit import AsyncSonicBit, save_refreshed_token
+from app.services.sonicbit import AsyncSonicBit, is_app_blocked, save_refreshed_token
 from app.utils.language import Translator, get_language_service
 
 logger = get_logger(__name__)
@@ -73,7 +73,7 @@ async def _handle_exception(
         view = render_no_account(translator)
 
     elif isinstance(exception, AuthError):
-        view = ViewResponse(message=translator.get("tokenExpired"))
+        view = ViewResponse(message=translator.get("sonicbitBlocked" if is_app_blocked(exception) else "tokenExpired"))
         logger.warning(f"SonicBit authentication failed: {exception}")
 
     elif isinstance(exception, SonicBitError):
