@@ -119,9 +119,13 @@ class AsyncSonicBit:
         await asyncio.to_thread(self._client.session.close)
 
 
-async def save_refreshed_token(client: AsyncSonicBit, account_id: int, chat_id: int) -> None:
+async def save_refreshed_token(client: AsyncSonicBit, account: Account) -> None:
     """Persist the account's token if the SDK logged in again during this request."""
     if not client.token_changed or not client.token:
         return
     async with get_session() as session:
-        await AccountRepository(session).update_token(account_id, chat_id, client.token)
+        repo = AccountRepository(session)
+        current = await repo.get_by_id(account.id, account.chat_id)
+        # The row may have been deleted and its id reused by another login while the request ran.
+        if current and current.sonicbit_account_id == account.sonicbit_account_id:
+            await repo.update_token(account.id, account.chat_id, client.token)

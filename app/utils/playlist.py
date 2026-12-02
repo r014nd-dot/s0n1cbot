@@ -38,9 +38,11 @@ def _track(entry: Entry) -> dict:
 
 def _write_playlist(tracks: list[dict], playlist_type: str, title: str) -> PlaylistResult:
     playlist_content = generate_playlist_content(tracks, playlist_type, title)
-    with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=f".{playlist_type}") as temp_f:
+    # "vlc" is an M3U playlist; VLC doesn't open files with a .vlc extension.
+    extension = "xspf" if playlist_type == "xspf" else "m3u"
+    with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=f".{extension}") as temp_f:
         temp_f.write(playlist_content)
-        return PlaylistResult(file_path=temp_f.name, filename=f"{title}.{playlist_type}")
+        return PlaylistResult(file_path=temp_f.name, filename=f"{title}.{extension}")
 
 
 async def _recursive_get_tracks(client: AsyncSonicBit, account_id: int, folder_id: str, folder: Entry) -> list[dict]:

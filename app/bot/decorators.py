@@ -55,8 +55,7 @@ async def _inject_dependencies(
         if "sonicbit_client" in inspect.signature(func).parameters:
             dependencies["sonicbit_client"] = await AsyncSonicBit.for_account(account)
 
-    handler_signature = inspect.signature(func)
-    return {key: value for key, value in dependencies.items() if key in handler_signature.parameters}
+    return dependencies
 
 
 async def _handle_exception(
@@ -120,9 +119,12 @@ def setup_handler(require_auth: bool = False):
 
                 translator = language_service.get_translator(user_settings.language)
 
-                injected_kwargs = await _inject_dependencies(func, event, user_settings, translator, require_auth)
-                sonicbit_client = injected_kwargs.get("sonicbit_client")
-                account = injected_kwargs.get("account")
+                dependencies = await _inject_dependencies(func, event, user_settings, translator, require_auth)
+                # Kept outside the handler's kwargs so a refreshed token is saved even if it doesn't take `account`.
+                sonicbit_client = dependencies.get("sonicbit_client")
+                account = dependencies.get("account")
+                handler_parameters = inspect.signature(func).parameters
+                injected_kwargs = {key: value for key, value in dependencies.items() if key in handler_parameters}
 
                 # Merge original kwargs with injected dependencies (injected takes precedence)
                 final_kwargs = {**kwargs, **injected_kwargs}
@@ -135,7 +137,7 @@ def setup_handler(require_auth: bool = False):
             finally:
                 if sonicbit_client:
                     if account is not None:
-                        await save_refreshed_token(sonicbit_client, account.id, account.chat_id)
+                        await save_refreshed_token(sonicbit_client, account)
                     await sonicbit_client.close()
 
         return wrapper
