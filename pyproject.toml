@@ -1,9 +1,9 @@
 [project]
-name = "seedrcc-bot"
+name = "s0n1cbot"
 version = "2.1.0"
-description = "A Telegram bot to manage Sonicbit account"
+description = "A Telegram bot to manage a SonicBit account"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [{ name = "d0t" }]
 license = { text = "MIT" }
 keywords = ["telegram", "bot", "sonicbit"]
@@ -44,7 +44,7 @@ sqlite = ["aiosqlite>=0.21.0", "greenlet>=3.2.4"]
 
 [tool.ruff]
 line-length = 120
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["I", "E", "W", "F", "S", "T201", "N", "UP"]

@@ -1,6 +1,5 @@
 """Account management callback handlers."""
 
-from seedrcc import AsyncSeedr
 from telethon import events
 
 from app.bot.decorators import setup_handler
@@ -17,12 +16,7 @@ from app.utils.language import Translator
 
 
 @setup_handler(require_auth=True)
-async def switch_account_callback(
-    event: events.CallbackQuery.Event,
-    user_settings: Setting,
-    translator: Translator,
-    seedr_client: AsyncSeedr,
-):
+async def switch_account_callback(event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator):
     """Handle switch to specific account callback."""
     callback_data = event.data.decode()
     account_id = int(callback_data.replace("switch_account_", ""))
@@ -50,9 +44,7 @@ async def switch_account_callback(
 
 
 @setup_handler(require_auth=True)
-async def logout_account_callback(
-    event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator, seedr_client: AsyncSeedr
-):
+async def logout_account_callback(event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator):
     """Handle logout account button - show confirmation."""
     callback_data = event.data.decode()
     account_id = int(callback_data.replace("logout_account_", ""))
@@ -73,7 +65,7 @@ async def logout_account_callback(
 
 @setup_handler(require_auth=True)
 async def confirm_logout_account_callback(
-    event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator, seedr_client: AsyncSeedr
+    event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator
 ):
     """Handle confirmed account logout."""
     callback_data = event.data.decode()

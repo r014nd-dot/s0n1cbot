@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     )
 
     # Bot Settings
-    bot_name: str = Field(default="Seedrcc Bot", description="Name of the bot")
+    bot_name: str = Field(default="SonicBit Bot", description="Name of the bot")
     max_torrent_file_size: int = Field(
         default=1 * 1024 * 1024,  # 1 MB
         description="Maximum allowed size for torrent file uploads in bytes",

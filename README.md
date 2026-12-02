@@ -2,7 +2,7 @@
 
 ## 🌟 Features
 
-- Supports **most s0n1cb1t features**
+- Manage your **SonicBit** seedbox from Telegram: add magnets/torrent files, track and cancel downloads, browse, delete and stream files
 - **Multiple account support** for separate accounts.
 - **Sensitive data encrypted** at rest for enhanced security.
 
@@ -13,8 +13,8 @@
 Clone the repository:
 
 ```bash
-git clone https://github.com/r014nd-dot/s0n1cb1t.git
-cd s0n1cb1t
+git clone https://github.com/r014nd-dot/s0n1cbot.git
+cd s0n1cbot
 ```
 
 
@@ -36,7 +36,7 @@ cp .env.example .env
 #### SQLite
 
 ```bash
-docker build -t s0n1cb1t .
+docker build -t s0n1cbot .
 ```
 
 ### OR
@@ -44,7 +44,7 @@ docker build -t s0n1cb1t .
 #### PostgreSQL
 
 ```bash
-docker build --build-arg DATABASE_TYPE=postgres -t s0n1cb1t .
+docker build --build-arg DATABASE_TYPE=postgres -t s0n1cbot .
 ```
 
 ### 2. Run the Container
@@ -52,7 +52,7 @@ docker build --build-arg DATABASE_TYPE=postgres -t s0n1cb1t .
 Mount a volume to persist the database:
 
 ```bash
-docker run --env-file .env -v $(pwd)/data:/app/data s0n1cb1t
+docker run --env-file .env -v $(pwd)/data:/app/data s0n1cbot
 ```
 
 ---
