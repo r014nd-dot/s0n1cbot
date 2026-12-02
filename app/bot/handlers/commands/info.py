@@ -24,5 +24,5 @@ async def info_handler(
 
     user, storage = await asyncio.gather(sonicbit_client.get_user_details(), sonicbit_client.get_storage_details())
 
-    view = render_account_info(user, storage, translator)
+    view = render_account_info(user, storage, translator, show_email=event.is_private)
     await status_message.edit(view.message, buttons=view.buttons)

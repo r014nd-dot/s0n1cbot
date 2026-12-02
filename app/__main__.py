@@ -92,7 +92,7 @@ async def main():
 
     # Callback handlers - Active Downloads
     bot.add_event_handler(active_download_callback, events.CallbackQuery(pattern=b"active_.*"))
-    bot.add_event_handler(cancel_download_callback, events.CallbackQuery(pattern=b"cancel_download_.*"))
+    bot.add_event_handler(cancel_download_callback, events.CallbackQuery(pattern=b"cancel_dl_.*"))
 
     # File upload handler (must be before the text_message_handler)
     bot.add_event_handler(

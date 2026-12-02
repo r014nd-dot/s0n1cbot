@@ -14,7 +14,7 @@ def is_paused(download: Torrent) -> bool:
     return any(word in status.lower() for status in download.status for word in ("pause", "stop"))
 
 
-def render_download_status(download: Torrent, translator: Translator) -> ViewResponse:
+def render_download_status(download: Torrent, account_id: int, translator: Translator) -> ViewResponse:
     """Renders the detailed progress message for a single download."""
     progress = min(max(download.progress, 0), 100)
     title = download.name.strip()
@@ -37,12 +37,12 @@ def render_download_status(download: Torrent, translator: Translator) -> ViewRes
         <b>{translator.get("pausedDownloadWarning") if is_paused(download) else ""}</b>
     """).strip()
 
-    buttons = [[Button.inline(translator.get("cancelBtn"), f"cancel_download_{download.hash}".encode())]]
+    buttons = [[Button.inline(translator.get("cancelBtn"), f"cancel_dl_{account_id}_{download.hash}".encode())]]
 
     return ViewResponse(message=message, buttons=buttons)
 
 
-def render_download_menu(active_downloads: list[Torrent], translator: Translator) -> ViewResponse:
+def render_download_menu(active_downloads: list[Torrent], account_id: int, translator: Translator) -> ViewResponse:
     """Render a menu of buttons for multiple active downloads."""
     message = dedent(f"""
         <b>{translator.get("activeDownloadsBtn")}</b>
@@ -52,8 +52,14 @@ def render_download_menu(active_downloads: list[Torrent], translator: Translator
     buttons = []
     for download in active_downloads:
         name = f"{download.name[:30]}..." if len(download.name) > 30 else download.name
-        buttons.append([Button.inline(f"{name} ({download.progress}%)", f"active_{download.hash}".encode())])
+        buttons.append(
+            [Button.inline(f"{name} ({download.progress}%)", f"active_{account_id}_{download.hash}".encode())]
+        )
     return ViewResponse(message=message.strip(), buttons=buttons)
+
+
+def is_active(download: Torrent) -> bool:
+    return download.progress < 100 and not download.deleted
 
 
 def render_no_downloads_message(translator: Translator) -> ViewResponse:
