@@ -137,7 +137,7 @@ def setup_handler(require_auth: bool = False):
             finally:
                 if sonicbit_client:
                     if account is not None:
-                        await save_refreshed_token(sonicbit_client, account.id, account.chat_id)
+                        await save_refreshed_token(sonicbit_client, account)
                     await sonicbit_client.close()
 
         return wrapper
