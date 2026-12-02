@@ -155,7 +155,7 @@ class SettingRepository:
 
 
 class AccountRepository:
-    """Seedr accounts linked to a chat."""
+    """SonicBit accounts linked to a chat."""
 
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -170,21 +170,21 @@ class AccountRepository:
         )
         return list(result.scalars().all())
 
-    async def get_by_seedr_account_id(self, seedr_account_id: str, chat_id: int) -> Account | None:
+    async def get_by_sonicbit_account_id(self, sonicbit_account_id: str, chat_id: int) -> Account | None:
         result = await self.session.execute(
-            select(Account).where(Account.seedr_account_id == seedr_account_id, Account.chat_id == chat_id)
+            select(Account).where(Account.sonicbit_account_id == sonicbit_account_id, Account.chat_id == chat_id)
         )
         return result.scalar_one_or_none()
 
-    async def create(self, chat_id: int, seedr_account_id: str, **kwargs) -> Account:
+    async def create(self, chat_id: int, sonicbit_account_id: str, **kwargs) -> Account:
         """Update or create an account."""
-        account = await self.get_by_seedr_account_id(seedr_account_id, chat_id)
+        account = await self.get_by_sonicbit_account_id(sonicbit_account_id, chat_id)
         if account:
             for key, value in kwargs.items():
                 if hasattr(account, key):
                     setattr(account, key, value)
         else:
-            account = Account(chat_id=chat_id, seedr_account_id=seedr_account_id, **kwargs)
+            account = Account(chat_id=chat_id, sonicbit_account_id=sonicbit_account_id, **kwargs)
             self.session.add(account)
 
         await self.session.flush()

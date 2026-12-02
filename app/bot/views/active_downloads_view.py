@@ -2,7 +2,7 @@
 
 from textwrap import dedent
 
-from seedrcc.models import Torrent
+from sonicbit.models import Torrent
 from telethon import Button
 
 from app.bot.views import ViewResponse
@@ -10,40 +10,39 @@ from app.utils import format_date, format_size, progress_bar
 from app.utils.language import Translator
 
 
+def is_paused(download: Torrent) -> bool:
+    return any(word in status.lower() for status in download.status for word in ("pause", "stop"))
+
+
 def render_download_status(download: Torrent, translator: Translator) -> ViewResponse:
     """Renders the detailed progress message for a single download."""
-
-    progress = int(float(download.progress))
+    progress = min(max(download.progress, 0), 100)
     title = download.name.strip()
     downloaded_bytes = (progress / 100) * download.size if download.size else 0
-
-    progress_visual = progress_bar(progress, translator)
-    downloaded = format_size(downloaded_bytes)
-    size = format_size(download.size)
-    download_rate = format_size(download.download_rate)
-    last_update = format_date(download.last_update)
+    status = ", ".join(download.status) or "N/A"
 
     message = dedent(f"""
         <b>{translator.get("activeDownloadsBtn")}</b>
 
-        <b>{title if title else ""}</b>
-        <b>{translator.get("speedLabel")}</b> {download_rate}/s
-        <b>{translator.get("seedersLabel")}</b> {download.seeders}
-        <b>{translator.get("leechersLabel")}</b> {download.leechers}
-        <b>{translator.get("lastUpdateLabel")}</b> {last_update}
+        <b>{title}</b>
+        <b>{translator.get("statusLabel")}</b> {status}
+        <b>{translator.get("speedLabel")}</b> {download.download_rate_value} {download.download_rate_unit}
+        <b>{translator.get("seedersLabel")}</b> {download.seeds_status}
+        <b>{translator.get("peersLabel")}</b> {download.peers_status}
+        <b>{translator.get("addedLabel")}</b> {format_date(download.date_added)}
 
-        <b>{translator.get("progressLabel")}</b> {downloaded} / {size} ({float(progress):.1f}%)
-        {progress_visual}
+        <b>{translator.get("progressLabel")}</b> {format_size(downloaded_bytes)} / {format_size(download.size)} ({float(progress):.1f}%)
+        {progress_bar(progress, translator)}
 
-        <b>{translator.get("pausedDownloadWarning") if download.stopped else ""}</b>
+        <b>{translator.get("pausedDownloadWarning") if is_paused(download) else ""}</b>
     """).strip()
 
-    buttons = [[Button.inline(translator.get("cancelBtn"), f"cancel_download_{download.id}".encode())]]
+    buttons = [[Button.inline(translator.get("cancelBtn"), f"cancel_download_{download.hash}".encode())]]
 
     return ViewResponse(message=message, buttons=buttons)
 
 
-def render_download_menu(active_downloads, translator: Translator) -> ViewResponse:
+def render_download_menu(active_downloads: list[Torrent], translator: Translator) -> ViewResponse:
     """Render a menu of buttons for multiple active downloads."""
     message = dedent(f"""
         <b>{translator.get("activeDownloadsBtn")}</b>
@@ -52,12 +51,8 @@ def render_download_menu(active_downloads, translator: Translator) -> ViewRespon
     """)
     buttons = []
     for download in active_downloads:
-        button_text = (
-            f"{download.name[:30]}... ({download.progress}%)"
-            if len(download.name) > 30
-            else f"{download.name} ({download.progress}%)"
-        )
-        buttons.append([Button.inline(button_text, f"active_{download.id}".encode())])
+        name = f"{download.name[:30]}..." if len(download.name) > 30 else download.name
+        buttons.append([Button.inline(f"{name} ({download.progress}%)", f"active_{download.hash}".encode())])
     return ViewResponse(message=message.strip(), buttons=buttons)
 
 

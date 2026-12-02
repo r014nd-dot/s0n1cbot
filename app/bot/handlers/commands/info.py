@@ -1,12 +1,14 @@
 """Account info handler."""
 
-from seedrcc import AsyncSeedr
+import asyncio
+
 from telethon import events
 
 from app.bot.decorators import setup_handler
 from app.bot.views.info_view import render_account_info
 from app.bot.views.shared_view import render_processing_message
 from app.database.models import Setting
+from app.services.sonicbit import AsyncSonicBit
 from app.utils.language import Translator
 
 
@@ -15,14 +17,12 @@ async def info_handler(
     event: events.NewMessage.Event,
     user_settings: Setting,
     translator: Translator,
-    seedr_client: AsyncSeedr,
+    sonicbit_client: AsyncSonicBit,
 ):
     processing_view = render_processing_message(translator)
     status_message = await event.respond(processing_view.message)
 
-    settings = await seedr_client.get_settings()
-    account_info = settings.account
+    user, storage = await asyncio.gather(sonicbit_client.get_user_details(), sonicbit_client.get_storage_details())
 
-    view = render_account_info(account_info, translator)
-
+    view = render_account_info(user, storage, translator)
     await status_message.edit(view.message, buttons=view.buttons)

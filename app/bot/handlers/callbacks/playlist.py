@@ -2,46 +2,51 @@
 
 import os
 
-from seedrcc import AsyncSeedr
 from telethon import events
 from telethon.tl import types
 
 from app.bot.decorators import setup_handler
-from app.bot.views.playlist_view import (
-    render_playlist_message,
-)
+from app.bot.views.playlist_view import render_playlist_message
 from app.database import get_session
-from app.database.models import Setting
+from app.database.models import Account, Setting
 from app.database.repository import SettingRepository
+from app.services.file_index import file_index
+from app.services.sonicbit import AsyncSonicBit
 from app.utils.language import Translator
 from app.utils.playlist import generate_file_playlist, generate_folder_playlist
 
 
 @setup_handler(require_auth=True)
 async def playlist_callback(
-    event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator, seedr_client: AsyncSeedr
+    event: events.CallbackQuery.Event,
+    user_settings: Setting,
+    translator: Translator,
+    sonicbit_client: AsyncSonicBit,
+    account: Account,
 ):
-    """Handle playlist generation callback."""
-    callback_data = event.data.decode()
-    parts = callback_data.split("_")
+    """Handle playlist generation callback, e.g. "playlist_m3u_file_3f2a9c1d0b7e4a56"."""
+    parts = event.data.decode().split("_")
     playlist_type = parts[1]
     media_type = parts[2]
     media_id_str = "_".join(parts[3:])
 
+    entry = file_index.get(account.id, media_id_str)
+    if entry is None:
+        await event.answer(translator.get("listExpired"), alert=True)
+        return
+
     async with get_session() as session:
         await SettingRepository(session).update(event, user_settings.chat_id, playlist_format=playlist_type)
 
-    playlist_result = None
     if media_type == "file":
-        playlist_result = await generate_file_playlist(seedr_client, media_id_str, playlist_type)
-    else:  # Folder
-        folder_id = media_id_str if media_id_str != "root" else "0"
-        playlist_result = await generate_folder_playlist(seedr_client, folder_id, playlist_type)
+        playlist_result = generate_file_playlist(entry, playlist_type)
+    else:
+        playlist_result = await generate_folder_playlist(
+            sonicbit_client, account.id, media_id_str, entry, playlist_type
+        )
 
     if playlist_result and os.path.exists(playlist_result.file_path):
         playlist_file, desired_filename = playlist_result
-
-        # Select the local thumbnail file path
         thumbnail_file_path = f"images/{playlist_type}.jpg"
 
         try:

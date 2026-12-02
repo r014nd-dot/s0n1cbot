@@ -1,6 +1,5 @@
 """File and folder navigation callback handlers."""
 
-from seedrcc import AsyncSeedr
 from telethon import events
 
 from app.bot.decorators import setup_handler
@@ -8,64 +7,60 @@ from app.bot.views.navigation_view import (
     render_file_details_message,
     render_folder_contents_message,
 )
-from app.database.models import Setting
+from app.bot.views.status_view import render_no_files_message
+from app.database.models import Account, Setting
+from app.services.file_index import file_index
+from app.services.files import list_folder
+from app.services.sonicbit import AsyncSonicBit
 from app.utils.language import Translator
 from app.utils.validators import parse_callback_data
 
 
 @setup_handler(require_auth=True)
 async def folder_callback(
-    event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator, seedr_client: AsyncSeedr
+    event: events.CallbackQuery.Event,
+    user_settings: Setting,
+    translator: Translator,
+    sonicbit_client: AsyncSonicBit,
+    account: Account,
 ):
     """
     Handle folder navigation callback.
 
-    Callback data is a series of key-value pairs separated by underscores.
-    Example: "folder_123_page_2_parent_456"
+    Example callback data: "folder_3f2a9c1d0b7e4a56_page_2"
     """
-    callback_data = event.data.decode()
-    params = parse_callback_data(callback_data)
-
+    params = parse_callback_data(event.data.decode())
     folder_id = params.get("folder", "")
     page = int(params.get("page", 1))
-    parent_id = params.get("parent")
 
-    contents = await seedr_client.list_contents(folder_id=folder_id)
-    view = render_folder_contents_message(contents, folder_id, parent_id, page, translator)
+    folder = file_index.get(account.id, folder_id)
+    if folder is None or not folder.is_directory:
+        await event.answer(translator.get("listExpired"), alert=True)
+        return
+
+    items = await list_folder(sonicbit_client, account.id, folder_id, folder)
+    if not items and folder_id == "0":
+        view = render_no_files_message(translator)
+    else:
+        view = render_folder_contents_message(folder, folder_id, items, page, translator)
     await event.edit(view.message, buttons=view.buttons)
 
 
 @setup_handler(require_auth=True)
 async def file_callback(
-    event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator, seedr_client: AsyncSeedr
+    event: events.CallbackQuery.Event, user_settings: Setting, translator: Translator, account: Account
 ):
     """
     Handle file view callback.
 
-    Callback data is a series of key-value pairs separated by underscores.
-    Example: "file_789_parent_123_type_video"
+    Example callback data: "file_3f2a9c1d0b7e4a56"
     """
-    callback_data = event.data.decode()
-    params = parse_callback_data(callback_data)
+    file_id = event.data.decode().removeprefix("file_")
+    entry = file_index.get(account.id, file_id)
 
-    file_id = params.get("file", "")
-    parent_folder_id = params.get("parent")
-
-    if not parent_folder_id:
-        await event.answer(translator.get("cannotDetermineFolder"), alert=True)
+    if entry is None or entry.is_directory:
+        await event.answer(translator.get("listExpired"), alert=True)
         return
 
-    contents = await seedr_client.list_contents(folder_id=parent_folder_id)
-    file_metadata = next((f for f in contents.files if str(f.folder_file_id) == file_id), None)
-
-    if not file_metadata:
-        await event.answer(translator.get("fileNotFound"), alert=True)
-        return
-
-    playlist_format = user_settings.playlist_format or "m3u"
-    view = render_file_details_message(
-        file_metadata=file_metadata,
-        playlist_format=playlist_format,
-        translator=translator,
-    )
+    view = render_file_details_message(file_id, entry, user_settings.playlist_format or "m3u", translator)
     await event.edit(view.message, link_preview=False, buttons=view.buttons)

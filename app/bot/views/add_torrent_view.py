@@ -24,20 +24,10 @@ def render_item_already_in_queue(translator: Translator) -> ViewResponse:
     return ViewResponse(message=message)
 
 
-def render_queue_full_added_to_wishlist(translator: Translator) -> ViewResponse:
-    """Render the message when queue is full and the item is added to wishlist."""
-    message = translator.get("downloadAddedToWishlist")
-    buttons = [Button.url(translator.get("upgradeToPremiumBtn"), "https://www.seedr.cc/subscription")]
-
-    return ViewResponse(message=message, buttons=buttons)
-
-
-def render_not_enough_space_added_to_wishlist(translator: Translator) -> ViewResponse:
-    """Render the message when there is not enough space and the item is added to wishlist."""
-    message = translator.get("notEnoughSpaceAddedToWishlist")
-
-    buttons = [Button.url(translator.get("upgradeToPremiumBtn"), "https://www.seedr.cc/subscription")]
-    return ViewResponse(message=message, buttons=buttons)
+def render_add_torrent_failed(translator: Translator) -> ViewResponse:
+    """Render the message when SonicBit rejects a torrent."""
+    buttons = [[Button.url(translator.get("upgradeToPremiumBtn"), "https://my.sonicbit.net/upgrade")]]
+    return ViewResponse(message=translator.get("addTorrentFailed"), buttons=buttons)
 
 
 def render_invalid_magnet_message(translator: Translator) -> ViewResponse:

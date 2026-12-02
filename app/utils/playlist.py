@@ -5,7 +5,11 @@ from typing import NamedTuple
 from urllib.parse import quote
 
 import xspf_lib as xspf
-from seedrcc import AsyncSeedr
+
+from app.services.file_index import Entry
+from app.services.files import list_folder
+from app.services.sonicbit import AsyncSonicBit
+from app.utils.media import is_playable
 
 
 class PlaylistResult(NamedTuple):
@@ -28,60 +32,46 @@ def generate_playlist_content(tracks: list[dict], playlist_type: str, playlist_t
     return "\n".join(playlist_content).encode()
 
 
-async def _recursive_get_tracks(seedr: AsyncSeedr, contents) -> list[dict]:
-    """Recursively fetches all playable tracks from a given folder's contents."""
+def _track(entry: Entry) -> dict:
+    return {"location": quote(entry.download_url, safe="/:&?=%"), "title": entry.name}
+
+
+def _write_playlist(tracks: list[dict], playlist_type: str, title: str) -> PlaylistResult:
+    playlist_content = generate_playlist_content(tracks, playlist_type, title)
+    with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=f".{playlist_type}") as temp_f:
+        temp_f.write(playlist_content)
+        return PlaylistResult(file_path=temp_f.name, filename=f"{title}.{playlist_type}")
+
+
+async def _recursive_get_tracks(client: AsyncSonicBit, account_id: int, folder_id: str, folder: Entry) -> list[dict]:
+    """Recursively fetches all playable tracks in a folder."""
     tracks = []
-    # Sort to ensure a consistent order
-    files = sorted(contents.files, key=lambda f: f.name)
-    folders = sorted(contents.folders, key=lambda f: f.name)
-
-    for file in files:
-        if file.play_video or file.play_audio:
-            result = await seedr.fetch_file(str(file.folder_file_id))
-            if result.url:
-                safe_url = quote(result.url, safe="/:&?=%")
-                tracks.append({"location": safe_url, "title": result.name})
-
-    for folder in folders:
-        sub_contents = await seedr.list_contents(folder_id=str(folder.id))
-        tracks.extend(await _recursive_get_tracks(seedr, sub_contents))
-
+    items = await list_folder(client, account_id, folder_id, folder)
+    for _, entry in items:
+        if not entry.is_directory and entry.download_url and is_playable(entry.name):
+            tracks.append(_track(entry))
+    for entry_id, entry in items:
+        if entry.is_directory:
+            tracks.extend(await _recursive_get_tracks(client, account_id, entry_id, entry))
     return tracks
 
 
-async def generate_file_playlist(
-    seedr: AsyncSeedr,
-    file_id: str,
-    playlist_type: str = "m3u",
-) -> PlaylistResult | None:
+def generate_file_playlist(entry: Entry, playlist_type: str = "m3u") -> PlaylistResult | None:
     """Generate playlist for a single file."""
-    result = await seedr.fetch_file(file_id)
-    if not result.url:
+    if not entry.download_url:
         return None
-
-    safe_url = quote(result.url, safe="/:&?=%")
-    tracks = [{"location": safe_url, "title": result.name}]
-    playlist_content = generate_playlist_content(tracks, playlist_type, result.name)
-
-    with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=f".{playlist_type}") as temp_f:
-        temp_f.write(playlist_content)
-        return PlaylistResult(file_path=temp_f.name, filename=f"{result.name}.{playlist_type}")
+    return _write_playlist([_track(entry)], playlist_type, entry.name)
 
 
 async def generate_folder_playlist(
-    seedr: AsyncSeedr,
+    client: AsyncSonicBit,
+    account_id: int,
     folder_id: str,
+    folder: Entry,
     playlist_type: str = "m3u",
 ) -> PlaylistResult | None:
     """Generate playlist for a folder."""
-    root_contents = await seedr.list_contents(folder_id=folder_id)
-    all_tracks = await _recursive_get_tracks(seedr, root_contents)
-
-    if not all_tracks:
+    tracks = await _recursive_get_tracks(client, account_id, folder_id, folder)
+    if not tracks:
         return None
-
-    playlist_content = generate_playlist_content(all_tracks, playlist_type, root_contents.name)
-
-    with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=f".{playlist_type}") as temp_f:
-        temp_f.write(playlist_content)
-        return PlaylistResult(file_path=temp_f.name, filename=f"{root_contents.name}.{playlist_type}")
+    return _write_playlist(tracks, playlist_type, folder.name or "SonicBit")

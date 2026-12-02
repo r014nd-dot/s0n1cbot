@@ -30,7 +30,7 @@ def render_accounts_message(
 
     add_account_text = translator.get("addAccountBtn")
     buttons.append([Button.inline(add_account_text, b"login")])
-    buttons.append([Button.url(translator.get("signupBtn"), "https://www.seedr.cc")])
+    buttons.append([Button.url(translator.get("signupBtn"), "https://my.sonicbit.net/register")])
 
     return ViewResponse(message=message, buttons=buttons)
 

@@ -1,61 +1,143 @@
-"""Dependency-injection decorators: resolve an account, build a client, yield it."""
-
-from __future__ import annotations
+"""Custom decorators for handlers."""
 
 import functools
-import logging
-from collections.abc import Awaitable, Callable
-from typing import Any, TypeVar
+import inspect
+from collections.abc import Callable, Coroutine
+from typing import Any
 
-from sonicbit import SonicBit
+from sonicbit.errors import AuthError, SonicBitError
+from structlog import get_logger
+from telethon import errors, events
+from telethon.tl import types as tl_types
 
-from app.db import session_scope
-from app.models import Account
-from app.services.sonicbit_token import AccountTokenHandler
+from app.bot.views import ViewResponse
+from app.bot.views.accounts_view import render_no_account
+from app.database import get_session
+from app.database.models import Setting
+from app.database.repository import AccountRepository, ChatRepository, SettingRepository
+from app.exceptions import NoAccountError
+from app.services.sonicbit import AsyncSonicBit, save_refreshed_token
+from app.utils.language import Translator, get_language_service
 
-log = logging.getLogger(__name__)
-T = TypeVar("T")
-
-
-class AccountAuthError(Exception):
-    """Injected account can no longer authenticate."""
-
-
-def build_client(account: Account) -> SonicBit:
-    if not account.password:
-        raise AccountAuthError(f"account {account.id} has no password")
-    return SonicBit(
-        email=account.email,
-        password=account.password,
-        token_handler=AccountTokenHandler(account.id),
-    )
+logger = get_logger(__name__)
+language_service = get_language_service()
 
 
-def invalidate_token(account_id: int) -> None:
-    with session_scope() as db:
-        acct = db.get(Account, account_id)
-        if acct is not None:
-            acct.sonicbit_token = None
+async def _inject_dependencies(
+    func: Callable[..., Coroutine],
+    event: events.NewMessage.Event | events.CallbackQuery.Event,
+    user_settings: Setting,
+    translator: Translator,
+    require_auth: bool,
+) -> dict:
+    """Injects dependencies, including the SonicBit client if required."""
+    dependencies: dict[str, Any] = {
+        "event": event,
+        "user_settings": user_settings,
+        "translator": translator,
+        "client": event.client,
+    }
+
+    if require_auth:
+        if not user_settings.default_account_id:
+            raise NoAccountError()
+
+        async with get_session() as session:
+            account = await AccountRepository(session).get_by_id(
+                user_settings.default_account_id, user_settings.chat_id
+            )
+
+        if not account:
+            raise NoAccountError()
+
+        dependencies["account"] = account
+        # Connecting logs in over the network, so only do it for handlers that use the client.
+        if "sonicbit_client" in inspect.signature(func).parameters:
+            dependencies["sonicbit_client"] = await AsyncSonicBit.for_account(account)
+
+    handler_signature = inspect.signature(func)
+    return {key: value for key, value in dependencies.items() if key in handler_signature.parameters}
 
 
-def _looks_like_auth_failure(exc: Exception) -> bool:
-    text = str(exc).lower()
-    return any(k in text for k in ("unauthor", "unauth", "401", "forbidden", "login", "token"))
+async def _handle_exception(
+    event: events.NewMessage.Event | events.CallbackQuery.Event,
+    translator: Translator,
+    exception: Exception,
+):
+    """Handle exceptions, log them, and send an appropriate response to the user."""
+    if isinstance(exception, events.StopPropagation):
+        raise exception
+
+    view = None
+
+    if isinstance(exception, NoAccountError):
+        view = render_no_account(translator)
+
+    elif isinstance(exception, AuthError):
+        view = ViewResponse(message=translator.get("tokenExpired"))
+        logger.warning(f"SonicBit authentication failed: {exception}")
+
+    elif isinstance(exception, SonicBitError):
+        view = ViewResponse(message=translator.get("somethingWrong"))
+        logger.error(f"SonicBitError: {exception}", exc_info=True)
+
+    elif isinstance(exception, errors.AlreadyInConversationError):
+        pass
+
+    # Any other unhandled exceptions
+    else:
+        view = ViewResponse(message=translator.get("somethingWrong"))
+        logger.error(f"Unhandled exception: {exception}", exc_info=True)
+
+    if view:
+        if isinstance(event, events.CallbackQuery.Event):
+            await event.edit(view.message, buttons=view.buttons)
+        else:
+            await event.respond(view.message, buttons=view.buttons)
+
+    raise events.StopPropagation()
 
 
-def with_client(fn: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
-    """Inject an authenticated client for the active account as ``client=``."""
+def setup_handler(require_auth: bool = False):
+    """
+    Primary decorator for handlers. It provides dependency injection and centralized exception handling.
+    """
 
-    @functools.wraps(fn)
-    async def wrapper(*args: Any, account: Account, **kwargs: Any) -> T:
-        client = build_client(account)
-        try:
-            return await fn(*args, account=account, client=client, **kwargs)
-        except Exception as exc:
-            if _looks_like_auth_failure(exc):
-                log.warning("auth failed for account %s: %s", account.id, exc)
-                invalidate_token(account.id)
-                raise AccountAuthError(str(exc)) from exc
-            raise
+    def decorator(func):
+        @functools.wraps(func)
+        async def wrapper(event: events.NewMessage.Event | events.CallbackQuery.Event, *args: Any, **kwargs: Any):
+            translator = None
+            sonicbit_client: AsyncSonicBit | None = None
+            account = None
+            try:
+                user_settings = kwargs.get("user_settings")
+                if not user_settings:
+                    sender = event.sender if isinstance(event.sender, tl_types.User) else None
+                    async with get_session() as session:
+                        # Keep the person's chat row current: profile, last active, reachable.
+                        await ChatRepository(session).upsert(event.sender_id, sender)
+                        user_settings = await SettingRepository(session).get_or_create(event.sender_id)
 
-    return wrapper
+                translator = language_service.get_translator(user_settings.language)
+
+                injected_kwargs = await _inject_dependencies(func, event, user_settings, translator, require_auth)
+                sonicbit_client = injected_kwargs.get("sonicbit_client")
+                account = injected_kwargs.get("account")
+
+                # Merge original kwargs with injected dependencies (injected takes precedence)
+                final_kwargs = {**kwargs, **injected_kwargs}
+
+                return await func(*args, **final_kwargs)
+            except Exception as err:
+                translator = language_service.get_translator() if translator is None else translator
+                await _handle_exception(event, translator, err)
+
+            finally:
+                if sonicbit_client:
+                    if account is not None:
+                        await save_refreshed_token(sonicbit_client, account.id, account.chat_id)
+                    await sonicbit_client.close()
+
+        return wrapper
+
+    return decorator

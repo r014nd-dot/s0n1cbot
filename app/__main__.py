@@ -21,12 +21,8 @@ from app.bot.handlers.callbacks.delete import (
     delete_file_callback,
     delete_folder_callback,
 )
-from app.bot.handlers.callbacks.device_auth import (
-    auth_complete_callback,
-    authorize_device_callback,
-)
 from app.bot.handlers.callbacks.email_auth import login_email_callback
-from app.bot.handlers.callbacks.link import file_link_callback, folder_link_callback
+from app.bot.handlers.callbacks.link import file_link_callback
 from app.bot.handlers.callbacks.navigation import file_callback, folder_callback
 from app.bot.handlers.callbacks.playlist import playlist_callback
 from app.bot.handlers.commands.accounts import accounts_handler
@@ -77,9 +73,7 @@ async def main():
     bot.add_event_handler(add_torrent_handler, events.NewMessage(pattern=r"(?s).*magnet:\?xt=[^\s]+.*"))
 
     # Callback handlers - Account
-    bot.add_event_handler(authorize_device_callback, events.CallbackQuery(pattern=b"authorize_device"))
     bot.add_event_handler(login_email_callback, events.CallbackQuery(pattern=b"login_email"))
-    bot.add_event_handler(auth_complete_callback, events.CallbackQuery(pattern=b"auth_complete_.*"))
     bot.add_event_handler(login_handler, events.CallbackQuery(pattern=b"^login$"))
     bot.add_event_handler(switch_account_callback, events.CallbackQuery(pattern=b"switch_account_.*"))
     bot.add_event_handler(logout_account_callback, events.CallbackQuery(pattern=b"logout_account_.*"))
@@ -87,8 +81,7 @@ async def main():
     bot.add_event_handler(cancel_logout_callback, events.CallbackQuery(pattern=b"cancel_logout"))
 
     # Callback handlers - Files
-    bot.add_event_handler(folder_callback, events.CallbackQuery(pattern=b"folder_(?!link_).*"))
-    bot.add_event_handler(folder_link_callback, events.CallbackQuery(pattern=b"folder_link_.*"))
+    bot.add_event_handler(folder_callback, events.CallbackQuery(pattern=b"folder_.*"))
     bot.add_event_handler(file_callback, events.CallbackQuery(pattern=b"file_(?!link_).*"))
     bot.add_event_handler(file_link_callback, events.CallbackQuery(pattern=b"file_link_.*"))
     bot.add_event_handler(delete_file_callback, events.CallbackQuery(pattern=b"delete_file_.*"))
@@ -106,7 +99,7 @@ async def main():
         handle_torrent_file,
         events.NewMessage(
             func=lambda e: e.document
-            and (e.document.mime_type == "application/x-bittorrent" or e.file.name.endswith(".torrent"))
+            and (e.document.mime_type == "application/x-bittorrent" or (e.file.name or "").endswith(".torrent"))
         ),
     )
 

@@ -23,12 +23,6 @@ def render_login_message(translator: Translator) -> ViewResponse:
                 b"login_email",
             )
         ],
-        [
-            Button.inline(
-                translator.get("authorizeWithDeviceBtn"),
-                b"authorize_device",
-            )
-        ],
     ]
     return ViewResponse(message=message.strip(), buttons=buttons)
 
@@ -69,29 +63,3 @@ def render_incorrect_password(translator: Translator, has_accounts: bool) -> Vie
     """Render the incorrect password message."""
     keyboard = get_main_keyboard(has_accounts, translator)
     return ViewResponse(message=translator.get("incorrectPassword"), buttons=keyboard)
-
-
-def render_authorize_device(device_code: str, user_code: str, translator: Translator) -> ViewResponse:
-    """Render the authorize device message."""
-    buttons = [[Button.inline(translator.get("doneBtn"), f"auth_complete_{device_code}".encode())]]
-    message = translator.get("authorize").format(code=user_code)
-    return ViewResponse(message=message, buttons=buttons)
-
-
-def render_auth_failed(error: str, translator: Translator) -> ViewResponse:
-    """Render the auth failed message."""
-    message = translator.get("authFailed").format(error=error)
-    return ViewResponse(message=message)
-
-
-def render_store_password_prompt(translator: Translator) -> ViewResponse:
-    """Render the store password prompt."""
-    message = translator.get("storePasswordPrompt")
-    buttons = [
-        [
-            Button.text(translator.get("yesBtn"), resize=True),
-            Button.text(translator.get("noBtn"), resize=True),
-        ],
-        [Button.text(translator.get("cancelBtn"), resize=True)],
-    ]
-    return ViewResponse(message=message, buttons=buttons)
